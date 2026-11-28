@@ -10,7 +10,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 W, H, FPS = 1920, 1080, 24
 # (클립, 시작 초, 길이 초): 각 5초 클립에서 움직임이 좋은 구간만 쓴다
-CUTS = [("s1", 0.9, 1.7), ("s2", 1.2, 2.2), ("s3", 1.4, 1.8), ("s4", 0.8, 2.0), ("s5", 0.4, 4.6)]
+# s3: 자물쇠가 열려 있다가 3.8초에 잠김 / s4: 2.5초 뒤 천장 구멍이 늘어나는 오류 → 앞부분만
+# s5: 2.4초 뒤 유리 빌딩이 보라 덩어리로 바뀌는 오류 → 앞 2.4초를 0.6배속으로 늘린 s5slow(ffmpeg minterpolate)
+CUTS = [("s1", 2.6, 1.8), ("s2", 0.8, 2.2), ("s3", 3.0, 1.95), ("s4", 0.3, 2.1), ("s5slow", 0.0, 4.0)]
 K = 5                      # 전환 한쪽에 쓰는 프레임 수(5+5 = 약 0.42초)
 DIRS = [1, -1, 1, -1, 1]   # 전환마다 휙 도는 방향(오른쪽→왼쪽, 왼쪽→오른쪽 번갈아)
 
@@ -81,10 +83,10 @@ def main():
     v = ((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2
     vig = 1 - 0.14 * np.clip(v - 0.45, 0, 1)
     rng = np.random.default_rng(5)
-    grain = [rng.normal(0, 0.018, (H, W)).astype(np.float32) for _ in range(6)]
+    grain = [rng.normal(0, 0.009, (H, W)).astype(np.float32) for _ in range(6)]
     out = HERE / "out" / "rapeech_loop_16x9.mp4"
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                          "-c:v", "libx264", "-profile:v", "high", "-crf", "17", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(out)],
+                          "-c:v", "libx264", "-profile:v", "high", "-crf", "23", "-preset", "slow", "-tune", "film", "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(out)],
                          stdin=subprocess.PIPE)
     for i, f in enumerate(seq):
         p.stdin.write(grade(f, i, vig, grain).tobytes())
